@@ -1,0 +1,878 @@
+---
+title: "Chi-Squared Test"
+subtitle: "PSYC 2020-A01 / PSYC 6022-A01 | 2026-12-04 | Lab 14"
+author: "Shuheng Jiang"
+format:
+  revealjs:
+    slide-number: true
+    show-slide-number: all
+    css: PSYC2020L_styles.css
+    width: 1200
+resources:
+  - data/major_data.csv
+engine: knitr
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r}
+#| echo: false
+library(tidyverse)
+
+# chi-squared density curves for the distribution slides
+chi_curves <- tibble(x = seq(0.01, 35, length.out = 1000)) |>
+  crossing(df = c(1, 2, 4, 8, 16)) |>
+  mutate(density = dchisq(x, df))
+chi_colors <- c(`1` = "skyblue", `2` = "steelblue", `4` = "steelblue4",
+                `8` = "royalblue4", `16` = "navy")
+chi_labels <- tibble(df = c(1, 2, 4, 8, 16), x = 27,
+                     y = c(.27, .24, .21, .18, .15))
+
+chi_plot <- function(show_df) {
+  ggplot(filter(chi_curves, df %in% show_df),
+         aes(x = x, y = density, color = factor(df))) +
+    geom_line(linewidth = 1.5) +
+    geom_text(data = filter(chi_labels, df %in% show_df),
+              aes(x = x, y = y, label = paste0("chi^2*'(df=", df, ")'")),
+              parse = TRUE, size = 6, hjust = 0) +
+    scale_color_manual(values = chi_colors) +
+    scale_x_continuous(breaks = c(0, 10, 20, 30), limits = c(0, 35)) +
+    coord_cartesian(ylim = c(0, 0.3), expand = FALSE) +
+    labs(x = NULL, y = NULL) +
+    theme_classic(base_size = 16) +
+    theme(legend.position = "none", axis.text.y = element_blank(),
+          axis.ticks.y = element_blank())
+}
+```
+
+## Outline
+
+-   $\chi^2$ Test of Goodness of Fit
+-   $\chi^2$ Test of Independence
+-   Working with count data in R
+
+Learning objectives:
+
+**R:** `qchisq()`, `chisq.test()`, `table()`, `count()`, `geom_bar()`
+
+**Statistics:** expected vs. observed frequencies, $df$ for each $\chi^2$ test, and when to reject $H_0$
+
+::: {style="font-size:60%; color:gray; margin-top:2em"}
+Adapted from Jessica Helmer's PSYC 2020L Lab 12 (Chi-Squared Test) slides
+:::
+
+## Chi-Squared ($\chi^2$) Test
+
+A test about **proportions**
+
+::: subpoint
+○ Used with **categorical** variables
+:::
+
+Compares the frequencies (counts) we **observe** to the frequencies we would **expect** if $H_0$ were true
+
+**$\chi^2$ Test of Goodness of Fit**: the researcher decides the expected frequencies ahead of time (e.g., an equal number in every category)
+
+**$\chi^2$ Test of Independence**: the expected frequencies are the ones we'd see if two categorical variables were unrelated
+
+## Chi-Squared ($\chi^2$) Test
+
+The outcome is no longer a continuous score but a **count**
+
+::::: columns
+::: {.column width="50%"}
+**Continuous**
+
+-   Height
+-   Petal length
+-   Test score
+:::
+
+::: {.column width="50%"}
+**Counts**
+
+-   Number of coin flips landing heads
+-   Number of pets
+-   Goals scored
+
+Whole numbers only
+:::
+:::::
+
+# $\chi^2$ Test of Goodness of Fit {.center}
+
+## $\chi^2$ Test of Goodness of Fit {style="font-size:85%"}
+
+Do the frequencies of **one** categorical variable differ from what we expected before collecting data?
+
+Usually the expectation is that every category is equally common (but it doesn't have to be)
+
+With equal occurrence, what are the expected frequencies?
+
+::::: columns
+::: {.column .fragment width="45%"}
+**100 coin flips**
+
+| Heads           | Tails           |
+|-----------------|-----------------|
+| [50]{.fragment} | [50]{.fragment} |
+:::
+
+::: {.column .fragment width="55%"}
+**Favorite primary color of 33 students**
+
+| [Red]{.red}     | [Blue]{.blue}   | [Yellow]{.yellow} |
+|-----------------|-----------------|-------------------|
+| [11]{.fragment} | [11]{.fragment} | [11]{.fragment}   |
+:::
+:::::
+
+::: fragment
+You can also start from hypothesized **proportions** and turn them into frequencies once you know the sample size
+:::
+
+## $\chi^2$ Test of Goodness of Fit: Hypotheses {style="font-size:80%"}
+
+$H_0$: The population frequencies match the expected frequencies
+
+$H_1$: The population frequencies do not match the expected frequencies
+
+::: subpoint
+○ At least one observed frequency differs significantly from what was expected
+:::
+
+::: fragment
+In symbols:
+
+$H_0$: $\pi_j = \pi_{j_0}$ for every category $j$ (no difference in any category), where
+
+::: subpoint
+$\pi_j$ = observed proportion in category $j$
+:::
+
+::: subpoint
+$\pi_{j_0}$ = expected proportion in category $j$
+:::
+
+$H_1$: $\pi_j \neq \pi_{j_0}$ for at least one category $j$
+:::
+
+## $\chi^2$ Test of Goodness of Fit: Formula
+
+$$ \chi^2 = \sum_{j=1}^{J} \frac{(O_j - N\pi_{j_0})^2}{N\pi_{j_0}} = \sum_{j=1}^{J} \frac{(O_j - E_j)^2}{E_j} $$
+
+where
+
+::: subpoint
+$O_j$ = observed frequency in category $j$
+:::
+
+::: subpoint
+$N$ = total sample size
+:::
+
+::: subpoint
+$E_j$ = expected frequency in category $j$ ($E_j = N\pi_{j_0}$)
+:::
+
+::: subpoint
+$J$ = number of categories
+:::
+
+::: fragment
+*In words: for each category, square the gap between observed and expected, divide by expected, then add them all up.*
+:::
+
+## $\chi^2$ Test of Goodness of Fit: $df$ and Cutoffs
+
+$df = J - 1$, where
+
+::: subpoint
+$J$ = number of categories
+:::
+
+Use $df$ to find the critical $\chi^2$ (from a table or R)
+
+As $df$ increases, the critical $\chi^2$ increases too (for the same $\alpha$)
+
+**Always a one-tailed test**, using the upper tail of the distribution
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(numeric(0))
+```
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(1)
+```
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(c(1, 2))
+```
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(c(1, 2, 4))
+```
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(c(1, 2, 4, 8))
+```
+
+## $\chi^2$ Distribution
+
+```{r}
+#| echo: false
+#| fig-align: center
+#| fig-width: 10
+#| fig-height: 5
+chi_plot(c(1, 2, 4, 8, 16))
+```
+
+## $\chi^2$ Test of Goodness of Fit: Cutoffs
+
+::::: columns
+::: {.column width="50%"}
+Cutoff for heads vs. tails
+
+<br>
+
+::: fragment
+$J$ = 2
+
+$df = J - 1$ = 1
+:::
+
+::: fragment
+```{r}
+qchisq(.95, 1)
+
+qchisq(.05, 1, lower.tail = FALSE)
+```
+:::
+:::
+
+::: {.column width="50%"}
+Cutoff for favorite rainbow color
+
+::: fragment
+$J$ = 7 (ROYGBIV)
+
+$df = J - 1$ = 6
+:::
+
+::: fragment
+```{r}
+qchisq(.95, 6)
+
+qchisq(.05, 6, lower.tail = FALSE)
+```
+:::
+:::
+:::::
+
+## Goodness of Fit Example: College Majors
+
+::: {style="font-size:80%"}
+You're an educational psychologist studying how college students choose majors. You sort majors into five groups: STEM, Social Sciences, Humanities, Arts, and Business. Do students choose these five groups at different rates? You ask a sample of 100 students what they major in.
+:::
+
+::: fragment
+**Step 1:** What are the expected frequencies?
+:::
+
+::: {style="font-size:90%"}
+|              | STEM            | Social Sciences | Humanities      | Arts            | Business        |
+|--------------|:---------------:|:---------------:|:---------------:|:---------------:|:---------------:|
+| **Expected** | [*20*]{.fragment .blue} | [*20*]{.fragment .blue} | [*20*]{.fragment .blue} | [*20*]{.fragment .blue} | [*20*]{.fragment .blue} |
+| **Observed** |                 |                 |                 |                 |                 |
+:::
+
+::: fragment
+Equal occurrence: 100 students ÷ 5 categories = 20 per category
+:::
+
+## Goodness of Fit Example: College Majors
+
+**Step 2:** What is the critical $\chi^2$?
+
+::: fragment
+$J$ = 5, so $df = 5 - 1 = 4$
+
+```{r}
+df <- 5 - 1
+chisq_crit <- qchisq(.95, df)
+chisq_crit
+```
+:::
+
+::: fragment
+Reject $H_0$ if $\chi^2 > 9.49$
+:::
+
+## Goodness of Fit Example: College Majors
+
+**Step 3:** Here's what we observed
+
+::: {style="font-size:90%"}
+|              | STEM       | Social Sciences | Humanities | Arts       | Business   |
+|--------------|:----------:|:---------------:|:----------:|:----------:|:----------:|
+| **Expected** | [*20*]{.blue} | [*20*]{.blue} | [*20*]{.blue} | [*20*]{.blue} | [*20*]{.blue} |
+| **Observed** | 65         | 10              | 5          | 5          | 15         |
+:::
+
+## Goodness of Fit Example: College Majors
+
+**Step 4:** Compute $\chi^2$ and compare it to the cutoff
+
+$$ \chi^2 = \sum_{j=1}^{J} \frac{(O_j - E_j)^2}{E_j} $$
+
+::: fragment
+```{r}
+obs_chisq <- (65 - 20)^2 / 20 +
+  (10 - 20)^2 / 20 +
+  (5 - 20)^2 / 20 +
+  (5 - 20)^2 / 20 +
+  (15 - 20)^2 / 20
+obs_chisq
+
+obs_chisq > chisq_crit
+```
+:::
+
+::: fragment
+145 \> 9.49 → **reject** $H_0$: students do not choose the five major groups equally often
+:::
+
+## Goodness of Fit: `chisq.test()`
+
+::: fragment
+```{r}
+#| code-line-numbers: false
+majordat <- data.frame(
+  major    = c("STEM", "Social Sciences", "Humanities", "Arts", "Business"),
+  observed = c(65, 10, 5, 5, 15)
+)
+
+chisq <- majordat |>
+  select(observed) |>
+  chisq.test()
+chisq
+```
+:::
+
+::::: {.columns .fragment}
+::: {.column width="33%"}
+```{r}
+chisq$expected
+```
+:::
+
+::: {.column width="33%"}
+```{r}
+chisq$statistic
+```
+:::
+
+::: {.column width="33%"}
+```{r}
+chisq$p.value
+```
+:::
+:::::
+
+## Goodness of Fit Example: Unequal Expectations
+
+::: {style="font-size:80%"}
+Now suppose you study students at **STEM-focused schools**. Here you'd expect more students to pick STEM than anything else: 60% STEM, with the other 40% split evenly across the other four groups.
+:::
+
+::: {style="font-size:90%"}
+|              | STEM       | Social Sciences | Humanities | Arts       | Business   |
+|--------------|:----------:|:---------------:|:----------:|:----------:|:----------:|
+| **Expected** | [*60*]{.blue} | [*10*]{.blue} | [*10*]{.blue} | [*10*]{.blue} | [*10*]{.blue} |
+| **Observed** | 65         | 10              | 5          | 5          | 15         |
+:::
+
+## Goodness of Fit: `chisq.test()` with Expected Proportions {style="font-size:75%"}
+
+::::: columns
+::: {.column width="55%"}
+```{r}
+#| code-line-numbers: false
+chisq.test(x = c(65, 10, 5, 5, 15),
+           p = c(60, 10, 10, 10, 10),
+           rescale.p = TRUE)
+
+chisq.test(x = c(65, 10, 5, 5, 15),
+           p = c(.60, .10, .10, .10, .10))
+```
+:::
+
+::: {.column width="45%"}
+::: subpoint
+○ `x` = the observed frequencies
+:::
+
+::: subpoint
+○ `p` = the expected probabilities
+:::
+
+::: subpoint
+○ `rescale.p` = `TRUE`/`FALSE`: turns `p` into probabilities for you, so you can type expected frequencies instead
+:::
+
+::: fragment
+$\chi^2$(4) = 7.92, $p$ = .095 → **fail to reject** $H_0$: the observed majors are consistent with the 60/10/10/10/10 expectation
+:::
+:::
+:::::
+
+# $\chi^2$ Test of Independence {.center}
+
+## $\chi^2$ Test of Independence
+
+Do the observed frequencies differ from what we'd expect if **two** categorical variables were independent?
+
+::: subpoint
+○ Now each person is classified on two categorical variables
+:::
+
+::: subpoint
+○ E.g., cat vs. dog people, by undergrad vs. post-graduate
+:::
+
+::: {style="font-size:80%"}
+|               | Cat Person | Dog Person |
+|---------------|------------|------------|
+| Undergrad     |            |            |
+| Post-Graduate |            |            |
+:::
+
+The expected frequencies come from the **row and column totals** of this contingency table
+
+::: subpoint
+○ So the expected values are determined by the data
+:::
+
+## $\chi^2$ Test of Independence: Hypotheses {style="font-size:80%"}
+
+$H_0$: The two categorical variables are independent (not associated)
+
+$H_1$: The two categorical variables are not independent (they are associated)
+
+::: subpoint
+○ Do the observed frequencies match the ones implied by independence?
+:::
+
+::: fragment
+Mathematically, the same hypotheses as before:
+
+$H_0$: $\pi_j = \pi_{j_0}$ for every cell $j$, where
+
+::: subpoint
+$\pi_j$ = observed proportion
+:::
+
+::: subpoint
+$\pi_{j_0}$ = expected proportion
+:::
+
+$H_1$: $\pi_j \neq \pi_{j_0}$ for at least one cell $j$
+:::
+
+::: {.my-callout .fragment .absolute bottom="0" right="0" width="400px"}
+Only the expected frequencies change
+:::
+
+## $\chi^2$ Test of Independence: Formula
+
+$$ \chi^2 = \sum_{j_1=1}^{J_1}\sum_{j_2=1}^{J_2} \frac{(O_j - N\pi_{j_0})^2}{N\pi_{j_0}} = \sum_{j_1=1}^{J_1}\sum_{j_2=1}^{J_2} \frac{(O_j - E_j)^2}{E_j} $$
+
+Essentially the same formula as goodness of fit
+
+The difference: the expected frequencies $E_j$ now come from the data. We still compare observed and expected in every cell, but each cell is defined by **two** categories
+
+::: fragment
+*In words: for each cell, square the gap between observed and expected, divide by expected, then add them all up.*
+:::
+
+## $\chi^2$ Test of Independence: Cutoffs
+
+What is the critical $\chi^2$ for a test of independence on a 3 × 2 table?
+
+<br>
+
+::: fragment
+$df = (J_1 - 1) \times (J_2 - 1)$, or
+
+$df = (n_{rows} - 1) \times (n_{cols} - 1)$
+:::
+
+<br>
+
+::: fragment
+```{r}
+df <- (3 - 1) * (2 - 1)
+df
+qchisq(.95, df)
+```
+:::
+
+## Independence Example: Level × Residency
+
+::: {style="font-size:80%"}
+Now you want to describe your department's students. Is a student's level (undergraduate vs. graduate) associated with whether they are an in-state student? You sample 50 students in your department and observe these frequencies:
+:::
+
+|               | In-State | Out-of-State |
+|---------------|:--------:|:------------:|
+| **Undergrad** | 25       | 10           |
+| **Graduate**  | 5        | 10           |
+
+::: fragment
+**Step 1:** What are the expected frequencies?
+:::
+
+## Independence Example: Marginal Totals
+
+First, add up each row and each column
+
+|               | In-State                   | Out-of-State               | [*Total*]{.blue}           |
+|---------------|:--------------------------:|:--------------------------:|:--------------------------:|
+| **Undergrad** | 25                         | 10                         | [*35*]{.fragment .blue}    |
+| **Graduate**  | 5                          | 10                         | [*15*]{.fragment .blue}    |
+| [*Total*]{.blue} | [*30*]{.fragment .blue} | [*20*]{.fragment .blue}    | [*50*]{.fragment .blue}    |
+
+## Independence Example: Expected Frequencies {style="font-size:70%"}
+
+::::: columns
+::: {.column width="50%"}
+**Observed**
+
+|               | In   | Out  | Total |
+|---------------|:----:|:----:|:-----:|
+| **Undergrad** | 25       | 10           | 35    |
+| **Graduate**  | 5        | 10           | 15    |
+| **Total**     | 30       | 20           | 50    |
+:::
+
+::: {.column .fragment width="50%"}
+**Expected**
+
+|               | In            | Out           | Total |
+|---------------|:-------------:|:-------------:|:-----:|
+| **Undergrad** | [*21*]{.blue}     | [*14*]{.blue}     | 35    |
+| **Graduate**  | [*9*]{.blue}      | [*6*]{.blue}      | 15    |
+| **Total**     | 30                | 20                | 50    |
+:::
+:::::
+
+In = in-state, Out = out-of-state. Expected cell frequency: $E_j = \frac{\text{row total} \times \text{column total}}{N}$
+
+::: subpoint
+○ Undergrad & In-State = $\frac{35 \times 30}{50} = 21$ · Undergrad & Out-of-State = $\frac{35 \times 20}{50} = 14$
+:::
+
+::: subpoint
+○ Graduate & In-State = $\frac{15 \times 30}{50} = 9$ · Graduate & Out-of-State = $\frac{15 \times 20}{50} = 6$
+:::
+
+## Independence Example: Compute $\chi^2$
+
+$$ \chi^2 = \sum_{j_1=1}^{J_1}\sum_{j_2=1}^{J_2} \frac{(O_j - E_j)^2}{E_j} $$
+
+::: fragment
+::::: columns
+::: {.column width="55%"}
+```{r}
+#| code-line-numbers: false
+df <- (2 - 1) * (2 - 1)   # 2 x 2 table
+chisq_crit <- qchisq(.95, df)
+chisq_crit
+```
+:::
+
+::: {.column width="45%"}
+```{r}
+#| code-line-numbers: false
+obs_chisq <- (25 - 21)^2 / 21 +
+  (10 - 14)^2 / 14 +
+  (5 - 9)^2 / 9 +
+  (10 - 6)^2 / 6
+obs_chisq
+
+obs_chisq > chisq_crit
+```
+:::
+:::::
+:::
+
+::: fragment
+6.35 \> 3.84 → **reject** $H_0$
+:::
+
+## Independence: `chisq.test()` {style="font-size:85%"}
+
+::::: columns
+::: {.column width="60%"}
+```{r}
+#| code-line-numbers: false
+studdat <- data.frame(
+  type         = c("Undergrad", "Graduate"),
+  in_state     = c(25, 5),
+  out_of_state = c(10, 10)
+)
+studdat |>
+  select(-type) |>
+  chisq.test(correct = FALSE)
+```
+:::
+
+::: {.column width="40%"}
+::: subpoint
+○ `correct` = `TRUE`/`FALSE`: applies a "continuity correction" to $\chi^2$. The default is `TRUE`, so set it to `FALSE` to match the hand calculation!
+:::
+
+::: subpoint
+○ Remove the label column (`type`) first, so only the counts go in
+:::
+:::
+:::::
+
+::: fragment
+We reject $H_0$: a student's level (undergraduate vs. graduate) and whether they are in-state are **not independent**, $\chi^2$(1) = 6.35, $p$ = .012
+:::
+
+# Working With Count Data {.center}
+
+## Working With Count Data {style="font-size:80%"}
+
+Usually your data won't come as a table of counts. It comes as one row per person ([download major_data.csv](data/major_data.csv)):
+
+```{r}
+dat <- read.csv("data/major_data.csv")
+head(dat, 12)
+```
+
+## Working With Count Data: `table()`
+
+Turning a categorical variable into frequencies:
+
+```{r}
+table(dat$major)
+```
+
+```{r}
+table(dat$major) |>
+  data.frame()
+```
+
+## Working With Count Data: `table()`
+
+Two variables at once give a contingency table:
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+table(dat$major, dat$type)
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+table(dat$major, dat$type) |>
+  data.frame()
+```
+:::
+:::::
+
+## Working With Count Data: `summarize()`
+
+Another way to get frequencies:
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+dat |>
+  summarize(.by = c(major, type),
+            n = n())
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+dat |>
+  summarize(.by = c(major, type),
+            n = n()) |>
+  arrange(major, type)
+```
+:::
+:::::
+
+## Working With Count Data: `count()`
+
+`count(x, grouping_var1, grouping_var2, ...)`
+
+::: subpoint
+○ `x` = data frame
+:::
+
+::: subpoint
+○ `grouping_var`s = the variable(s) to count by
+:::
+
+A shortcut for:
+
+```{r}
+#| eval: false
+df |>
+  summarize(.by = c(a, b),
+            n = n())
+```
+
+It also sorts the result for you
+
+## Working With Count Data: `count()`
+
+`count(x, grouping_var1, grouping_var2, ...)`
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+dat |>
+  summarize(.by = c(major, type),
+            n = n())
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+dat |>
+  count(major, type)
+```
+:::
+:::::
+
+## Working With Count Data: Into `chisq.test()` {style="font-size:75%"}
+
+`chisq.test()` wants just the counts in a wide table, so pivot and drop the label column
+
+There are many ways to do this. One example:
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+#| code-line-numbers: false
+chisqdat <- dat |>
+  count(major, type) |>
+  pivot_wider(names_from = type,
+              values_from = n) |>
+  select(-major)
+chisqdat
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+#| code-line-numbers: false
+chisq.test(chisqdat, correct = FALSE)
+```
+
+::: fragment
+$\chi^2$(4) = 5.73, $p$ = .220 → fail to reject $H_0$: major and school type are not significantly associated
+:::
+:::
+:::::
+
+## Working With Count Data: `geom_bar()` {style="font-size:85%"}
+
+::: panel-tabset
+### Plot
+
+```{r}
+#| echo: false
+#| fig-width: 6
+#| fig-height: 3.4
+#| fig-align: center
+dat |>
+  ggplot(aes(x = major)) +
+  geom_bar() +
+  theme_classic(base_size = 14)
+```
+
+### Code
+
+```{r}
+#| eval: false
+dat |>
+  ggplot(aes(x = major)) +
+  geom_bar() +
+  theme_classic(base_size = 14)
+```
+:::
+
+`geom_bar()` counts the rows for you: no need to make a frequency table first
+
+## Working With Count Data: `geom_bar()` {style="font-size:85%"}
+
+::: panel-tabset
+### Plot
+
+```{r}
+#| echo: false
+#| fig-width: 8
+#| fig-height: 3.4
+#| fig-align: center
+dat |>
+  ggplot(aes(x = major, fill = type)) +
+  geom_bar(position = "dodge") +
+  theme_classic(base_size = 14)
+```
+
+### Code
+
+```{r}
+#| eval: false
+dat |>
+  ggplot(aes(x = major, fill = type)) +
+  geom_bar(position = "dodge") +
+  theme_classic(base_size = 14)
+```
+:::
+
+`fill =` splits each bar by a second variable; `position = "dodge"` puts the bars side by side
+
+# Assignment 14 {.nostretch background-image="https://i.pinimg.com/originals/e9/93/d1/e993d191d03335fd09a1987db3f8d39a.gif" background-size="contain"}
+
+Thank you all for a great semester! Don't forget to complete the CIOS when it comes out!

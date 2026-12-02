@@ -15,6 +15,7 @@ project:
     - "lab11-slides.qmd"
     - "lab12-slides.qmd"
     - "lab13-slides.qmd"
+    - "lab14-slides.qmd"
 
 website:
   title: "PSYC 2020/6022 - A01"

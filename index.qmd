@@ -19,3 +19,4 @@ Lab slides. Click a link to open the interactive slides in your browser.
 | 11 | Independent & Paired Samples *t*-Tests | [Slides](lab11-slides.html) |
 | 12 | One-Way ANOVA | [Slides](lab12-slides.html) |
 | 13 | Correlation & Regression + R Exam Walkthrough | [Slides](lab13-slides.html) |
+| 14 | Chi-Squared Test | [Slides](lab14-slides.html) |
